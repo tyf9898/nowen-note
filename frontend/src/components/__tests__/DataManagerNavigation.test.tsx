@@ -1,0 +1,174 @@
+import React, { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
+import DataManager, { DataFileSection } from "../DataManager";
+import zh from "@/i18n/locales/zh-CN.json";
+import { zhCNMigrationTranslations } from "@/i18n/migrationTranslations";
+const mocks = vi.hoisted(() => ({ me: vi.fn(), download: vi.fn(), dryRun: vi.fn(), import: vi.fn(), export: vi.fn(), backupStatus: vi.fn(), deviceOnly: false,
+  getStorageConfig: vi.fn(), putStorageConfig: vi.fn(),
+  workspace: vi.fn(), actions: { refreshNotes: vi.fn(), refreshNotebooks: vi.fn(), setNotebooks: vi.fn(), setSelectedNotebook: vi.fn(), setActiveNote: vi.fn(), setViewMode: vi.fn(), setMobileView: vi.fn() },
+}));
+vi.mock("@/lib/mobileLocalMode", () => ({ isMobileLocalMode: () => mocks.deviceOnly }));
+// MigrationHub 的加载副作用依赖 t；与 react-i18next 一样保持 t 引用稳定，避免测试中反复重载。
+const translations = { ...zh, ...zhCNMigrationTranslations };
+const translate = (key: string) => (key.split(".").reduce<unknown>((value, part) => (value as Record<string, unknown> | undefined)?.[part], translations) as string | undefined) || key;
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: translate }) }));
+vi.mock("@/store/AppContext", () => ({ useApp: () => ({ state: { notebooks: [] } }), useAppActions: () => mocks.actions }));
+vi.mock("@/lib/api", () => ({ getBaseUrl: () => "/api", getServerUrl: () => "", getCurrentWorkspace: () => "other-global-space", setCurrentWorkspace: mocks.workspace, withSudo: async (run: (token: string) => Promise<unknown>) => ({ result: await run("sudo"), sudoToken: "sudo" }), api: {
+  dataFile: { getInfo: async () => null },
+  attachmentsAdmin: {
+    getStorageConfig: mocks.getStorageConfig, putStorageConfig: mocks.putStorageConfig,
+    getStorageStatus: async () => ({ storage: { driver: "local" }, db: { rows: 0 }, local: { files: 0 } }),
+  },
+  getMe: mocks.me, getWorkspaces: async () => [{ id: "chosen-space", name: "工作区 A" }], downloadNowenPackage: mocks.download, dryRunNowenPackage: mocks.dryRun, importNowenPackage: mocks.import,
+  backup: { status: mocks.backupStatus, list: async () => [] },
+  getNotebooks: async () => [{ id: "import-folder", name: "语雀导入" }],
+  getNote: async (id: string) => ({ id, notebookId: "import-folder", title: "导入的文档" }),
+} }));
+vi.mock("@/lib/exportService", () => ({ exportAllNotes: mocks.export }));
+vi.mock("@/lib/backupWebDavApi", () => ({ backupWebDavApi: { config: async () => ({ enabled: false, configured: false }) } }));
+vi.mock("@/lib/desktopBridge", () => ({
+  isDesktop: () => false,
+  getDesktopMigrationBridge: () => null,
+}));
+vi.mock("@/components/MiCloudImport", () => ({ default: () => null }));
+vi.mock("@/components/OppoCloudImport", () => ({ default: () => null }));
+vi.mock("@/components/iCloudImport", () => ({ default: () => null }));
+vi.mock("@/components/YoudaoImport", () => ({ default: () => null }));
+vi.mock("@/components/ObsidianImport", () => ({ default: () => null }));
+vi.mock("@/components/YuqueFileImport", () => ({ default: (props: any) => <div>
+  <span>yuque-target:{props.workspaceId}</span>
+  <button onClick={() => props.onBusyChange(true)}>yuque-busy</button>
+  <button onClick={() => void props.onView({ firstNoteId: "imported-note" })}>yuque-view</button>
+</div> }));
+vi.mock("@/components/WeChatFavoritesImport", () => ({ default: () => null }));
+vi.mock("@/components/UrlImport", () => ({ default: () => null }));
+vi.mock("@/components/RemoteImageLocalizationPanel", () => ({ default: () => null }));
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+let host: HTMLElement, root: Root;
+beforeEach(() => {
+  vi.clearAllMocks(); mocks.me.mockResolvedValue({ id: "admin", username: "admin", role: "admin" });
+  localStorage.clear();
+  mocks.deviceOnly = false;
+  mocks.backupStatus.mockResolvedValue({ backupDirWritable: true, autoBackupRunning: false, autoBackupIntervalHours: 24 });
+  mocks.download.mockResolvedValue({ blob: new Blob(["test"]), filename: "data.nowen.zip" });
+  mocks.dryRun.mockResolvedValue({ success: true, package: { counts: { notes: 1, attachments: 1 } } });
+  mocks.import.mockResolvedValue({ success: true, counts: { notes: 1, attachments: 1 } });
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:test"), revokeObjectURL: vi.fn() }));
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+});
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+const mount = async () => { await act(async () => root.render(<DataManager />)); };
+const click = async (text: string) => { const button = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === text)!; await act(async () => button.click()); };
+describe("数据管理首页和迁移范围", () => {
+  it("仅启用对象存储后显示 S3 直链选项，保存后回显并允许关闭", async () => {
+    let config = { enabled: false, endpoint: "https://storage.example", region: "auto", bucket: "test", accessKeyId: "test", prefix: "", directDownload: false };
+    mocks.getStorageConfig.mockImplementation(async () => config);
+    mocks.putStorageConfig.mockImplementation(async input => (config = { ...config, ...input }));
+    await act(async () => root.render(<DataFileSection />));
+    const checkbox = (label: string) => Array.from(host.querySelectorAll("label"))
+      .find(el => el.textContent?.trim() === label)?.querySelector("input");
+    const direct = () => checkbox("使用 S3 直链下载附件");
+    expect(direct()).toBeUndefined();
+    await act(async () => checkbox("启用")!.click());
+    expect(direct()?.checked).toBe(false);
+    await act(async () => direct()!.click());
+    await click("保存配置");
+    expect(mocks.putStorageConfig).toHaveBeenCalledWith(expect.objectContaining({ enabled: true, directDownload: true, secretAccessKey: undefined }), "sudo");
+    expect(direct()?.checked).toBe(true);
+    await act(async () => direct()!.click());
+    await click("保存配置");
+    expect(config.directDownload).toBe(false);
+  });
+  it("首页只给出备份、恢复、导入、导出入口；范围在进入迁移流程后出现", async () => {
+    await mount();
+    expect(host.querySelector("select")).toBeNull();
+    expect(host.textContent).not.toContain("本地优先同步");
+    expect(host.textContent).not.toContain("任务数据");
+    expect(host.textContent).not.toContain("数据库文件");
+    await click("导出数据");
+    expect(host.querySelector('select[aria-label="选择数据范围"]')).not.toBeNull();
+    expect(host.querySelectorAll('input[name="data-export-format"]')).toHaveLength(2);
+    await click("返回数据管理");
+    expect(host.querySelector("select")).toBeNull();
+  });
+  it("Nowen 数据包导出使用流程中所选工作区，不受全局侧栏空间影响", async () => {
+    mocks.download.mockImplementation(async (opts: any) => {
+      opts?.onProgress?.({ phase: "packing", percent: 55, current: 11, total: 20 });
+      opts?.onProgress?.({ phase: "done", percent: 100, stats: { notes: 20, attachments: 3, warnings: 0 } });
+      return { blob: new Blob(["test"]), filename: "data.nowen.zip" };
+    });
+    await mount(); await click("导出数据");
+    const scope = host.querySelector<HTMLSelectElement>('select[aria-label="选择数据范围"]')!;
+    await act(async () => { scope.value = "workspace"; scope.dispatchEvent(new Event("change", { bubbles: true })); });
+    const nowen = host.querySelector<HTMLInputElement>('input[value="nowen"]')!;
+    await act(async () => nowen.click());
+    await click(zh.note.nowenPackage);
+    expect(mocks.download).toHaveBeenCalledWith({ workspaceId: "chosen-space", onProgress: expect.any(Function) });
+    const progressEl = host.querySelector('[data-testid="nowen-export-progress"]');
+    expect(progressEl).not.toBeNull();
+    expect(progressEl?.textContent).toContain("100%");
+    expect(progressEl?.textContent).toContain("20 篇笔记");
+  });
+  it("普通用户没有全库备份/高级维护入口，管理员禁用个人导出仍生效", async () => {
+    mocks.me.mockResolvedValue({ id: "user", username: "user", role: "user", personalExportEnabled: false });
+    await mount();
+    expect(host.textContent).not.toContain("立即备份");
+    expect(host.textContent).not.toContain("高级数据管理");
+    await click("导出数据");
+    expect(host.textContent).toContain(zh.dataManager.scope.personalExportDisabled);
+    expect(host.querySelector('option[value="workspace"]')).toBeNull();
+    const exportButton = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes(zh.dataManager.exportAsZip))!;
+    expect(exportButton.disabled).toBe(true);
+  });
+  it("Android 独立本机空间不请求服务器备份状态", async () => {
+    mocks.deviceOnly = true;
+    await mount();
+    expect(mocks.backupStatus).not.toHaveBeenCalled();
+    expect(host.textContent).not.toContain("立即备份");
+    expect(host.textContent).toContain("导出数据");
+  });
+  it("Nowen 导入的预览与正式导入使用同一个所选工作区", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    mocks.import.mockImplementation(async (_file: File, opts: any) => {
+      opts?.onProgress?.({ phase: "importing", percent: 78, current: 1, total: 1 });
+      opts?.onProgress?.({ phase: "done", percent: 100, counts: { notes: 1, attachments: 1 } });
+      return { success: true, counts: { notes: 1, attachments: 1 } };
+    });
+    await mount(); await click("导入笔记"); await click("其他格式（Word、有道云、语雀、微信收藏等）");
+    const method = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes(zh.dataManager.importMethodNowenDesc))!;
+    await act(async () => method.click());
+    const scope = host.querySelector<HTMLSelectElement>('select[aria-label="选择数据范围"]')!;
+    await act(async () => { scope.value = "workspace"; scope.dispatchEvent(new Event("change", { bubbles: true })); });
+    const file = new File(["fixture"], "notes.nowen.zip", { type: "application/zip" });
+    const input = host.querySelector<HTMLInputElement>('#nowen-package-import-input')!;
+    Object.defineProperty(input, "files", { configurable: true, value: [file] });
+    await act(async () => input.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(mocks.dryRun).toHaveBeenCalledWith(file, { workspaceId: "chosen-space", onProgress: expect.any(Function) });
+    expect(mocks.import).toHaveBeenCalledWith(file, { workspaceId: "chosen-space", onProgress: expect.any(Function) });
+    const progressEl = host.querySelector('[data-testid="nowen-import-progress"]');
+    expect(progressEl).not.toBeNull();
+    expect(progressEl?.textContent).toContain("100%");
+    expect(progressEl?.textContent).toContain("1 篇笔记");
+  });
+  it("语雀使用所选空间，查看结果切换空间并直接打开移动端编辑页", async () => {
+    await mount(); await click("导入笔记"); await click("其他格式（Word、有道云、语雀、微信收藏等）");
+    const method = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.includes(zh.yuqueFileImport.sourceDescription))!;
+    await act(async () => method.click());
+    const scope = host.querySelector<HTMLSelectElement>('select[aria-label="选择数据范围"]')!;
+    await act(async () => { scope.value = "workspace"; scope.dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(host.textContent).toContain("yuque-target:chosen-space");
+    const dispatch = vi.spyOn(window, "dispatchEvent");
+    await click("yuque-view");
+    expect(mocks.workspace).toHaveBeenCalledWith("chosen-space");
+    expect(mocks.actions.setActiveNote).toHaveBeenCalledWith(expect.objectContaining({ id: "imported-note" }));
+    expect(mocks.actions.setSelectedNotebook).toHaveBeenCalledWith("import-folder");
+    expect(mocks.actions.setViewMode).toHaveBeenCalledWith("notebook");
+    expect(mocks.actions.setMobileView).toHaveBeenCalledWith("editor");
+    expect(dispatch.mock.calls.some(([event]) => event.type === "nowen:close-settings")).toBe(true);
+    await click("yuque-busy");
+    expect(scope.disabled).toBe(true);
+    expect(method.disabled).toBe(true);
+  });
+});

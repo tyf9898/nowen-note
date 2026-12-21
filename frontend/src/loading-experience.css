@@ -1,0 +1,212 @@
+/* Unified loading hierarchy
+ * L1: the HTML boot splash owns cold start/auth restoration.
+ * L2: workspace surfaces use structural skeletons.
+ * L3: note switching uses a slim progress line plus local skeleton content.
+ */
+
+/* Turn the knowledge-tree's initial placeholder into a structural tree skeleton.
+ * Refreshes with existing nodes keep the old content and only animate the toolbar icon.
+ */
+[data-nowen-knowledge-tree="embedded"]
+[data-swipe-blocker="knowledge-tree-scroll"]
+> .flex.justify-center.py-14 {
+  position: relative;
+  display: block;
+  height: 184px;
+  margin: 4px 8px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 10px;
+  background:
+    linear-gradient(90deg, rgba(148, 163, 184, 0.18), rgba(148, 163, 184, 0.08), rgba(148, 163, 184, 0.18)) 8px 10px / 68% 10px no-repeat,
+    linear-gradient(90deg, rgba(148, 163, 184, 0.15), rgba(148, 163, 184, 0.06), rgba(148, 163, 184, 0.15)) 24px 36px / 58% 10px no-repeat,
+    linear-gradient(90deg, rgba(148, 163, 184, 0.15), rgba(148, 163, 184, 0.06), rgba(148, 163, 184, 0.15)) 24px 62px / 74% 10px no-repeat,
+    linear-gradient(90deg, rgba(148, 163, 184, 0.18), rgba(148, 163, 184, 0.08), rgba(148, 163, 184, 0.18)) 8px 88px / 62% 10px no-repeat,
+    linear-gradient(90deg, rgba(148, 163, 184, 0.15), rgba(148, 163, 184, 0.06), rgba(148, 163, 184, 0.15)) 24px 114px / 69% 10px no-repeat,
+    linear-gradient(90deg, rgba(148, 163, 184, 0.15), rgba(148, 163, 184, 0.06), rgba(148, 163, 184, 0.15)) 40px 140px / 50% 10px no-repeat,
+    linear-gradient(90deg, rgba(148, 163, 184, 0.18), rgba(148, 163, 184, 0.08), rgba(148, 163, 184, 0.18)) 8px 166px / 72% 10px no-repeat;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  animation: nowen-tree-skeleton-pulse 1.45s ease-in-out infinite;
+}
+
+[data-nowen-knowledge-tree="embedded"]
+[data-swipe-blocker="knowledge-tree-scroll"]
+> .flex.justify-center.py-14 > svg {
+  display: none;
+}
+
+/* The note skeleton stays local to the editor. A two-pixel progress track provides immediate
+ * feedback without introducing another centered spinner or blocking the surrounding shell.
+ */
+[data-note-loading-state="loading"],
+[data-note-loading-state="slow"] {
+  position: relative;
+}
+
+[data-note-loading-state="loading"]::before,
+[data-note-loading-state="slow"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 70;
+  height: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--color-accent-primary, #2563eb) 14%, transparent);
+  pointer-events: none;
+}
+
+[data-note-loading-state="loading"]::after,
+[data-note-loading-state="slow"]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 71;
+  width: 36%;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--color-accent-primary, #2563eb);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent-primary, #2563eb) 34%, transparent);
+  transform: translateX(-110%);
+  animation: nowen-note-progress 1.15s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes nowen-note-progress {
+  0% { transform: translateX(-110%); }
+  58% { transform: translateX(170%); }
+  100% { transform: translateX(305%); }
+}
+
+@keyframes nowen-tree-skeleton-pulse {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 1; }
+}
+
+/* ===== Desktop offline first-download gate (playful & liquid motion) ===== */
+@keyframes nowen-gate-orb-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.52; }
+  50% { transform: translate3d(18px, -14px, 0) scale(1.08); opacity: 0.78; }
+}
+
+@keyframes nowen-gate-cloud-bob {
+  0%, 100% { transform: translateY(0px) rotate(-1deg); }
+  50% { transform: translateY(-6px) rotate(1.5deg); }
+}
+
+@keyframes nowen-gate-desk-hop {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  45% { transform: translateY(0px) scale(1); }
+  62% { transform: translateY(-4px) scale(1.03); }
+  78% { transform: translateY(0px) scale(0.99); }
+}
+
+@keyframes nowen-gate-packet-arc {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+    transform: scale(0.65) rotate(-12deg);
+  }
+  16% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  82% {
+    opacity: 1;
+    transform: scale(0.96) rotate(8deg);
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+    transform: scale(0.6) rotate(16deg);
+  }
+}
+
+@keyframes nowen-gate-packet-fallback {
+  0% { transform: translate3d(0, 0, 0) scale(0.75); opacity: 0; }
+  20% { opacity: 1; }
+  50% { transform: translate3d(52px, -22px, 0) scale(1); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(104px, 2px, 0) scale(0.7); opacity: 0; }
+}
+
+@keyframes nowen-gate-sparkle {
+  0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.35; }
+  50% { transform: scale(1.18) rotate(18deg); opacity: 1; }
+}
+
+@keyframes nowen-gate-sheen {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(260%); }
+}
+
+@keyframes nowen-gate-pulse-ring {
+  0% { transform: scale(0.85); opacity: 0.55; }
+  100% { transform: scale(1.85); opacity: 0; }
+}
+
+.nowen-gate-orb {
+  animation: nowen-gate-orb-drift 10s ease-in-out infinite;
+}
+
+.nowen-gate-orb-delayed {
+  animation: nowen-gate-orb-drift 13s ease-in-out -4s infinite reverse;
+}
+
+.nowen-gate-cloud {
+  animation: nowen-gate-cloud-bob 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.nowen-gate-desk {
+  animation: nowen-gate-desk-hop 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.nowen-gate-packet {
+  offset-path: path("M 20 46 Q 94 4 168 46");
+  offset-rotate: auto;
+  animation: nowen-gate-packet-arc 2.1s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+@supports not (offset-path: path("M 0 0 L 10 10")) {
+  .nowen-gate-packet {
+    animation: nowen-gate-packet-fallback 2.1s ease-in-out infinite;
+  }
+}
+
+.nowen-gate-sparkle {
+  animation: nowen-gate-sparkle 2.6s ease-in-out infinite;
+}
+
+.nowen-gate-sheen {
+  animation: nowen-gate-sheen 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.nowen-gate-ring {
+  animation: nowen-gate-pulse-ring 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-nowen-knowledge-tree="embedded"]
+  [data-swipe-blocker="knowledge-tree-scroll"]
+  > .flex.justify-center.py-14,
+  [data-note-loading-state="loading"]::after,
+  [data-note-loading-state="slow"]::after,
+  .nowen-gate-orb,
+  .nowen-gate-orb-delayed,
+  .nowen-gate-cloud,
+  .nowen-gate-desk,
+  .nowen-gate-packet,
+  .nowen-gate-sparkle,
+  .nowen-gate-sheen,
+  .nowen-gate-ring {
+    animation: none;
+  }
+
+  [data-note-loading-state="loading"]::after,
+  [data-note-loading-state="slow"]::after {
+    width: 100%;
+    transform: none;
+    opacity: 0.55;
+  }
+}

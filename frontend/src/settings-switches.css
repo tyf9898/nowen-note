@@ -1,0 +1,108 @@
+/*
+ * 设置弹窗内的开关样式与定位高亮。
+ *
+ * - 原生 checkbox（.accent-indigo-600）统一呈现为 Switch，保留原生键盘与表单行为；
+ * - 「使用偏好」搜索结果或跨页入口跳转到某项设置时，短暂高亮该行。
+ */
+
+[data-swipe-blocker="settings-modal"] input[type="checkbox"].accent-indigo-600 {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 42px !important;
+  height: 24px !important;
+  min-width: 42px;
+  margin: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--color-border) 85%, transparent);
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--color-text-tertiary) 24%, transparent);
+  background-image: radial-gradient(
+    circle at 11px 50%,
+    var(--color-elevated) 0 7px,
+    transparent 7.5px
+  );
+  box-shadow:
+    inset 0 0 0 1px rgb(0 0 0 / 3%),
+    0 1px 2px rgb(0 0 0 / 8%);
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition:
+    background-color 160ms ease,
+    background-image 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    opacity 160ms ease;
+}
+
+[data-swipe-blocker="settings-modal"] input[type="checkbox"].accent-indigo-600:checked {
+  border-color: color-mix(in srgb, var(--color-accent-primary) 78%, transparent);
+  background-color: var(--color-accent-primary);
+  background-image: radial-gradient(
+    circle at calc(100% - 11px) 50%,
+    white 0 7px,
+    transparent 7.5px
+  );
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 12%),
+    0 2px 6px color-mix(in srgb, var(--color-accent-primary) 28%, transparent);
+}
+
+[data-swipe-blocker="settings-modal"] input[type="checkbox"].accent-indigo-600:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--color-accent-primary) 55%, var(--color-border));
+}
+
+[data-swipe-blocker="settings-modal"] input[type="checkbox"].accent-indigo-600:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--color-accent-primary) 48%, transparent);
+  outline-offset: 3px;
+}
+
+[data-swipe-blocker="settings-modal"] input[type="checkbox"].accent-indigo-600:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* 深色主题下关闭态滑块改用浅灰，避免深色滑块融进深色轨道。 */
+.dark [data-swipe-blocker="settings-modal"] input[type="checkbox"].accent-indigo-600:not(:checked) {
+  background-color: color-mix(in srgb, var(--color-text-tertiary) 32%, transparent);
+  background-image: radial-gradient(
+    circle at 11px 50%,
+    var(--color-text-secondary) 0 7px,
+    transparent 7.5px
+  );
+}
+
+/* color-mix 不可用时提供可读回退。 */
+@supports not (color: color-mix(in srgb, white, black)) {
+  [data-swipe-blocker="settings-modal"] input[type="checkbox"].accent-indigo-600 {
+    border-color: var(--color-border);
+    background-color: var(--color-surface);
+  }
+
+  [data-swipe-blocker="settings-modal"] input[type="checkbox"].accent-indigo-600:checked {
+    border-color: var(--color-accent-primary);
+    background-color: var(--color-accent-primary);
+  }
+}
+
+/* 跳转到某项设置后短暂高亮（inset 阴影，不被分组容器的圆角裁掉）。 */
+[data-swipe-blocker="settings-modal"] [data-settings-highlight] {
+  animation: nowen-settings-highlight 1.8s ease-out;
+}
+
+@keyframes nowen-settings-highlight {
+  0%,
+  40% {
+    background-color: color-mix(in srgb, var(--color-accent-primary) 9%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--color-accent-primary) 55%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 2px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-swipe-blocker="settings-modal"] [data-settings-highlight] {
+    animation: none;
+    box-shadow: inset 0 0 0 2px var(--color-accent-primary);
+  }
+}

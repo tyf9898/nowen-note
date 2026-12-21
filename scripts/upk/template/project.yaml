@@ -1,0 +1,47 @@
+spec_version: "2.1"
+app_id: io.nowen.note
+version: {{VERSION}}
+support_arch:
+{{SUPPORT_ARCH_LIST}}
+supports:
+  - app
+  - pc
+is_docker_app: true
+only_admin: false
+port: 3001
+open_type: tab
+tag_types:
+  - utility
+  - devtool
+depend_fw_version: 1.13.0.0000
+depend_docker_version: 1.7.0.0000
+parameters:
+  - key: DATA_PATH
+    type: path
+    multi: false
+    required: true
+    changeable: false
+    i18n:
+      en-US:
+        name: Data Directory
+        description: Persistent directory for database, attachments and backups (e.g. /volume1/AppData/nowen-note)
+      zh-CN:
+        name: 数据目录
+        description: 用于存储数据库、附件、备份的持久化目录（例如 /volume1/AppData/nowen-note）
+i18n:
+  en-US:
+    name: Nowen Note
+    description: "All-in-one self-hosted workspace for UGREEN NAS: dual Rich Text & Markdown editing, native Office (Word/Excel/PPT), finance & physical asset tracking, mind maps, tasks, daily journals, all-document AI copilot, private RAG & MCP, with offline-first multi-device sync and automated backups."
+    author: Nowen Note
+    official: https://github.com/nowen-note/nowen-note
+    help: https://github.com/nowen-note/nowen-note/blob/main/README.en.md
+    publisher: Nowen Note
+    publisher_link: https://github.com/nowen-note/nowen-note
+  zh-CN:
+    name: 弄文笔记
+    description: "装进绿联 NAS 的开源全能数字工作台：集富文本/Markdown 双引擎编辑、原生 Office（Word/Excel/PPT）、财务记账与物品资产、思维导图、任务看板、每日记录、全文档 AI 副驾、隐私 RAG 与 MCP 于一体，支持多端离线同步与一键备份，数据 100% 归你掌控。"
+    author: 弄文笔记
+    official: https://github.com/nowen-note/nowen-note
+    help: https://github.com/nowen-note/nowen-note/blob/main/README.md
+    publisher: 弄文笔记
+    publisher_link: https://github.com/nowen-note/nowen-note
